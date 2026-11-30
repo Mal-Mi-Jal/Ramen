@@ -1,22 +1,41 @@
-# 🍜 RamenLog — 방문 인증 기반 라멘 리뷰 서비스 (백엔드)
+<h1 align="center">RamenLog</h1>
 
-> "먹어본 사람만 리뷰할 수 있다" — GPS 거리 + 체류 시간으로 방문을 인증해야 리뷰를 쓸 수 있는 라멘 맛집 서비스의 **Spring Boot 백엔드**입니다.
+<p align="center">
+  <img src="https://img.shields.io/badge/Kotlin-2.2-7F52FF?style=flat&logo=kotlin&logoColor=white" alt="Kotlin 2.2" />
+  <img src="https://img.shields.io/badge/Spring%20Boot-4-6DB33F?style=flat&logo=springboot&logoColor=white" alt="Spring Boot 4" />
+  <img src="https://img.shields.io/badge/JPA-Hibernate-59666C?style=flat&logo=hibernate&logoColor=white" alt="JPA Hibernate" />
+  <img src="https://img.shields.io/badge/PostgreSQL-DB-4169E1?style=flat&logo=postgresql&logoColor=white" alt="PostgreSQL DB" />
+  <img src="https://img.shields.io/badge/JWT-access%20%7C%20refresh-000000?style=flat&logo=jsonwebtokens&logoColor=white" alt="JWT access | refresh" />
+  <img src="https://img.shields.io/badge/tests-19-2EA44F?style=flat" alt="tests 19" />
+</p>
 
-- 프론트엔드: [Mal-Mi-Jal/Ramen-frontend](https://github.com/Mal-Mi-Jal/Ramen-frontend) (서비스 전체 소개 포함)
-- 포트폴리오: [mal-mi-jal.github.io](https://mal-mi-jal.github.io)
-- 기간: 2025 – 2026 · 1인 개발 (백엔드·프론트엔드·DB 설계·배포)
+<p align="center">
+  <strong>먹어 본 사람만 리뷰할 수 있다 — GPS 거리와 체류 시간으로 방문을 인증해야 리뷰를 쓰는 라멘 리뷰 서비스 (백엔드)</strong><br/>
+  1인 개발 (2025 – 2026, 백엔드·프론트엔드·DB 설계·배포). 출시 뒤 찾은 N+1(쿼리 61 → 2), 스케줄러 중복 완료, JWT 종류 구분, 트랜잭션 문제를 실패하는 테스트로 먼저 재현하고 PR로 고쳤습니다.
+</p>
 
-> ℹ️ 백엔드 서버(Railway)는 무료 이용 기간이 끝나 현재 꺼져 있습니다. 프론트엔드 화면만 확인할 수 있습니다.
+<h3 align="center"><a href="https://github.com/Mal-Mi-Jal/Ramen-frontend"><ins>프론트엔드 · 서비스 소개</ins></a></h3>
 
-<br>
+<p align="center">
+  <sub>백엔드 서버(Railway)는 무료 이용 기간이 끝나 지금은 꺼져 있습니다. 화면은 프론트엔드 저장소에서 볼 수 있어요. 포트폴리오: https://mal-mi-jal.github.io</sub>
+</p>
 
-## 📖 왜 만들었나
+<p align="center">
+  <a href="#왜-만들었나">왜 만들었나</a> ·
+  <a href="#핵심-설계">핵심 설계</a> ·
+  <a href="#테스트">테스트</a> ·
+  <a href="#실행-방법">실행 방법</a> ·
+  <a href="#개선-이력">개선 이력</a> ·
+  <a href="#남은-한계와-개선-계획">한계</a>
+</p>
+
+## 왜 만들었나
 
 라멘 맛집 정보는 인스타그램 공지와 출처가 불분명한 리뷰에 흩어져 있습니다. RamenLog는 **실제로 방문한 사람만** 리뷰를 남길 수 있게 해서 리뷰의 신뢰도를 높이는 것을 목표로 했습니다. 그래서 단순 CRUD 게시판이 아니라 **위치 기반 도메인 로직(방문 인증)** 을 핵심으로 설계했습니다.
 
 <br>
 
-## 🛠️ 기술 스택
+## 기술 스택
 
 | 구분 | 기술 |
 |---|---|
@@ -30,7 +49,7 @@
 
 <br>
 
-## 🏗️ 아키텍처
+## 아키텍처
 
 ```
 [브라우저 (Vercel, Vanilla JS)]
@@ -59,7 +78,7 @@ util/LocationUtils   # 하버사인 거리 계산
 
 <br>
 
-## ✨ 핵심 설계
+## 핵심 설계
 
 ### 1. 방문 인증 (GPS 거리 + 체류 시간)
 
@@ -102,7 +121,7 @@ POST /verifications/enter (위도·경도)
 
 <br>
 
-## 🧪 테스트
+## 테스트
 
 테스트 **19개**: 서비스 단위 테스트 11개(스프링·DB 없이 약 1초) + 문제를 재현하려고 추가한 테스트 8개.
 
@@ -125,7 +144,7 @@ POST /verifications/enter (위도·경도)
 
 <br>
 
-## 🚀 실행 방법
+## 실행 방법
 
 필요한 것: JDK 21, PostgreSQL, 카카오 REST API 키
 
@@ -147,7 +166,7 @@ docker run -p 8080:8080 -e DB_URL=... -e DB_USERNAME=... -e DB_PASSWORD=... -e J
 
 <br>
 
-## 📡 API
+## API
 
 | 기능 | 엔드포인트 |
 |---|---|
@@ -162,7 +181,7 @@ docker run -p 8080:8080 -e DB_URL=... -e DB_USERNAME=... -e DB_PASSWORD=... -e J
 
 <br>
 
-## 🔧 개선 이력
+## 개선 이력
 
 배포 뒤 코드를 다시 점검하며 찾은 문제를, 테스트로 먼저 재현하고 PR 하나씩 고쳤습니다.
 
@@ -175,7 +194,7 @@ docker run -p 8080:8080 -e DB_URL=... -e DB_USERNAME=... -e DB_PASSWORD=... -e J
 
 <br>
 
-## ⚠️ 남은 한계와 개선 계획
+## 남은 한계와 개선 계획
 
 | 문제 | 현재 동작 | 개선 방향 |
 |---|---|---|
@@ -189,7 +208,7 @@ docker run -p 8080:8080 -e DB_URL=... -e DB_USERNAME=... -e DB_PASSWORD=... -e J
 
 <br>
 
-## 📌 참고
+## 참고
 
 - [카카오 로컬 API](https://developers.kakao.com/docs/latest/ko/local/dev-guide)
 - 개인 학습 및 포트폴리오 목적으로 제작했습니다.
