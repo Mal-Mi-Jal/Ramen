@@ -36,6 +36,7 @@ import kotlin.concurrent.thread
     properties = [
         "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
         "spring.jpa.hibernate.ddl-auto=create-drop",
+        "spring.flyway.enabled=false", // 마이그레이션 SQL은 PostgreSQL용이라 H2에서는 엔티티로 만든다
         "spring.jpa.show-sql=false",
     ]
 )

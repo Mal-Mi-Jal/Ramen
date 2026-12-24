@@ -49,6 +49,7 @@ import java.util.UUID
         "spring.datasource.hikari.connection-init-sql=SELECT 1",
         "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
         "spring.jpa.hibernate.ddl-auto=create-drop",
+        "spring.flyway.enabled=false", // 마이그레이션 SQL은 PostgreSQL용이라 H2에서는 엔티티로 만든다
         "spring.jpa.show-sql=false",
         "jwt.secret=test-secret-key-for-unit-test-only-32bytes!!",
         "kakao.api.key=not-used",
@@ -148,6 +149,15 @@ class ErrorResponseTest {
     fun `못 쓰는 토큰으로 재발급이나 로그아웃을 하면 401`() {
         assertError(401, "INVALID_TOKEN", call("POST", "/auth/refresh", """{"refresh_token":"broken"}"""))
         assertError(401, "INVALID_TOKEN", call("POST", "/auth/logout", token = "broken"))
+    }
+
+    @Test
+    fun `이메일이 길어도 로그인된다`() {
+        // 토큰 안에 이메일이 들어가서, refresh_token 칸이 255자일 때는 긴 이메일이면 저장하다 실패했다
+        val email = "a".repeat(60) + "@test.com"
+        assertEquals(201, signup(email, "긴이메일").status)
+        val result = call("POST", "/auth/login", """{"email":"$email","password":"password1"}""")
+        assertEquals(200, result.status, result.raw)
     }
 
     // ---------- 403: 누구인지는 알지만 권한이 없음 ----------
