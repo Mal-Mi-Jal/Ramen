@@ -6,6 +6,7 @@
   <img src="https://img.shields.io/badge/JPA-Hibernate-59666C?style=flat&logo=hibernate&logoColor=white" alt="JPA Hibernate" />
   <img src="https://img.shields.io/badge/PostgreSQL-DB-4169E1?style=flat&logo=postgresql&logoColor=white" alt="PostgreSQL DB" />
   <img src="https://img.shields.io/badge/JWT-access%20%7C%20refresh-000000?style=flat&logo=jsonwebtokens&logoColor=white" alt="JWT access | refresh" />
+  <a href="https://github.com/Mal-Mi-Jal/Ramen/actions/workflows/ci.yml"><img src="https://github.com/Mal-Mi-Jal/Ramen/actions/workflows/ci.yml/badge.svg" alt="ci" /></a>
   <img src="https://img.shields.io/badge/tests-19-2EA44F?style=flat" alt="tests 19" />
 </p>
 
@@ -140,7 +141,9 @@ POST /verifications/enter (위도·경도)
 ./gradlew test --tests "*ServiceTest" --tests "*QueryCountTest" --tests "*DoubleCompleteTest" --tests "*TokenTypeTest" --tests "*TransactionTest"
 ```
 
-(`RamenApplicationTests`는 전체 컨텍스트를 띄우는 테스트라 PostgreSQL이 필요합니다. 나머지는 DB 없이 돌아갑니다.)
+(앱 전체를 켜 보는 `RamenApplicationTests`는 PostgreSQL이 필요해서 위 명령에서 뺐습니다. 나머지는 DB 없이 돌아갑니다.)
+
+main에 푸시하거나 PR을 올리면 GitHub Actions가 빈 PostgreSQL을 띄우고 `RamenApplicationTests`까지 전부 돌립니다 ([ci.yml](.github/workflows/ci.yml)).
 
 <br>
 
