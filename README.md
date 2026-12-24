@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/PostgreSQL-DB-4169E1?style=flat&logo=postgresql&logoColor=white" alt="PostgreSQL DB" />
   <img src="https://img.shields.io/badge/JWT-access%20%7C%20refresh-000000?style=flat&logo=jsonwebtokens&logoColor=white" alt="JWT access | refresh" />
   <a href="https://github.com/Mal-Mi-Jal/Ramen/actions/workflows/ci.yml"><img src="https://github.com/Mal-Mi-Jal/Ramen/actions/workflows/ci.yml/badge.svg" alt="ci" /></a>
-  <img src="https://img.shields.io/badge/tests-36-2EA44F?style=flat" alt="tests 36" />
+  <img src="https://img.shields.io/badge/tests-37-2EA44F?style=flat" alt="tests 37" />
 </p>
 
 <p align="center">
@@ -43,7 +43,7 @@
 | Language | Kotlin 2.2 (JDK 21) |
 | Framework | Spring Boot 4, Spring Data JPA, Spring Security, Validation |
 | 인증 | JWT (JJWT) Access / Refresh Token, BCrypt |
-| DB | PostgreSQL (Supabase) |
+| DB | PostgreSQL (Supabase), Flyway |
 | 외부 API | Kakao Local API (WebClient) |
 | 테스트 | JUnit 5, Mockito, H2 (JPA·트랜잭션 통합 테스트) |
 | 배포 | Docker 멀티스테이지 빌드, Railway (프론트엔드는 Vercel) |
@@ -75,6 +75,8 @@ api/
 └── common/          # ErrorCode, BusinessException, GlobalExceptionHandler
 domain/              # 엔티티 + JPA Repository (user, restaurant, visit, review, favorite)
 util/LocationUtils   # 하버사인 거리 계산
+
+src/main/resources/db/migration/   # 테이블 구조를 바꾸는 SQL (Flyway)
 ```
 
 <br>
@@ -123,11 +125,17 @@ POST /verifications/enter (위도·경도)
 - 로그인 확인은 컨트롤러보다 앞인 Security 필터에서 끝나 `@RestControllerAdvice`가 잡지 못합니다. 그래서 `SecurityErrorHandler`(`AuthenticationEntryPoint` + `AccessDeniedHandler`)를 따로 두었습니다.
 - 로그인 실패는 비밀번호가 틀렸을 때와 계정이 없을 때의 응답이 완전히 같습니다.
 
+### 5. DB 구조 관리
+
+- 테이블은 Flyway SQL(`V1`, `V2`, …)로만 바꾸고, JPA는 `ddl-auto: validate`로 엔티티와 맞는지 **검사만** 합니다. 어긋나면 서버가 켜지지 않습니다.
+- `V1`은 Flyway를 붙이기 전 구조 그대로입니다. 이미 테이블이 있는 DB는 `V1`을 건너뛰고(baseline) `V2`부터 실행합니다. 빈 DB와 데이터가 든 옛 DB에 각각 적용해, 최종 구조가 같고 데이터가 남는 것을 확인했습니다.
+- 설정 파일은 하나이고 기본값이 운영에 안전한 값입니다. 프로필을 깜빡해도 테이블이 바뀌거나 SQL이 로그에 쌓이지 않습니다.
+
 <br>
 
 ## 테스트
 
-테스트 **36개**: 서비스 단위 테스트 11개(스프링·DB 없이 약 1초) + 문제를 재현하려고 추가한 테스트 25개.
+테스트 **37개**: 서비스 단위 테스트 11개(스프링·DB 없이 약 1초) + 문제를 재현하려고 추가한 테스트 26개.
 
 | 테스트 | 개수 | 무엇을 확인하나 |
 |---|---|---|
@@ -137,7 +145,7 @@ POST /verifications/enter (위도·경도)
 | `SchedulerDoubleCompleteTest` | 1 | 서버 2대의 스케줄러가 같은 인증을 완료해도 방문 기록은 1번 (실행 순서를 고정해 재현) |
 | `JwtTokenTypeTest` | 4 | 진짜 `JwtProvider` + 필터로: refresh 토큰으로는 API 로그인 불가, 재발급에 access 토큰 불가, `type` 없는 옛 토큰 거부 |
 | `StartVerificationTransactionTest` | 2 | 진짜 Spring 빈(트랜잭션 프록시)으로: 새 인증 저장이 실패하면 예전 인증 완료도 되돌림, 자동 완료 시 방문 기록 남김 |
-| `ErrorResponseTest` | 16 | 진짜 서버(톰캣)를 띄우고 HTTP로 요청: 에러마다 상태 코드(400·401·403·404·405·409·500), `code`, 메시지, 내부 정보가 응답에 안 나오는지 |
+| `ErrorResponseTest` | 17 | 진짜 서버(톰캣)를 띄우고 HTTP로 요청: 에러마다 상태 코드(400·401·403·404·405·409·500), `code`, 메시지, 내부 정보가 응답에 안 나오는지 |
 | `ReceivedLikeCountTest` | 1 | 추천을 받거나 취소하면 프로필의 받은 추천 수도 같이 바뀌는지 |
 
 > 경계값 테스트를 추가하다가, 기존 테스트(거리 0m만 검사)가 놓친 **설정값 누락 버그**(완료 단계에 하드코딩된 반경이 남아 있었음)를 찾아 고쳤습니다. 아래 개선 이력의 문제들도 모두 **고치기 전 코드에서 실패하는 테스트를 먼저 만든 뒤** 고쳤습니다.
@@ -164,6 +172,8 @@ export JWT_SECRET=...          # HS256용 32바이트 이상
 export KAKAO_API_KEY=...       # 카카오 REST API 키
 ./gradlew bootRun
 ```
+
+테이블은 서버가 켜질 때 Flyway가 만듭니다. 실행되는 SQL을 보려면 `SPRING_JPA_SHOW_SQL=true`를 함께 넣습니다.
 
 Docker:
 
@@ -201,6 +211,7 @@ docker run -p 8080:8080 -e DB_URL=... -e DB_USERNAME=... -e DB_PASSWORD=... -e J
 | [#4](https://github.com/Mal-Mi-Jal/Ramen/pull/4) | `@Transactional` 자기 호출로 예전 인증 정리와 새 인증 저장이 따로 커밋, 자동 완료 로직이 두 벌이라 한쪽은 방문 기록 누락 | 바깥 메서드에 트랜잭션, 완료 로직을 `VisitCompletion` 빈 하나로 통합 | 저장 실패 시 함께 롤백, 기록 누락 해결 |
 | [#6](https://github.com/Mal-Mi-Jal/Ramen/pull/6) | 없는 가게·남의 리뷰·중복 가입이 모두 400. 가입 입력 오류나 서버 오류는 톰캣의 `/error` 재요청이 Security에 막혀 **본문 없는 403**이 되고, 화면에는 "서버에 연결할 수 없습니다"로 표시 | `ErrorCode` + `BusinessException` 하나로 통합, Spring·Security 예외도 같은 모양으로 응답 | 진짜 서버 테스트로 상태 코드 400~500 구분 확인 |
 | [#7](https://github.com/Mal-Mi-Jal/Ramen/pull/7) | 프로필의 받은 추천 수가 늘 0 (추천은 `review_likes`에 저장하는데, 집계는 아무도 갱신하지 않는 `Review.likeCount`를 더함) | 추천 기록을 직접 세는 쿼리로 변경, 값을 한 곳에서만 관리 | 추천 2개를 받고 하나가 취소될 때 **0 → 2, 1** |
+| [#8](https://github.com/Mal-Mi-Jal/Ramen/pull/8) | 운영에서도 `ddl-auto: update`라 테이블이 기록 없이 바뀌고, 지운 칸은 남음. 구조를 옮기다가 `refresh_token`이 255자라 **이메일이 34자 이상이면 로그인이 실패**하는 것도 발견 | Flyway + `validate`, 안 쓰는 칸 삭제(V2), 토큰 칸을 `text`로(V3) | 빈 DB·옛 DB의 최종 구조 동일, 긴 이메일 로그인 500 → 200 |
 
 <br>
 
@@ -213,7 +224,6 @@ docker run -p 8080:8080 -e DB_URL=... -e DB_USERNAME=... -e DB_PASSWORD=... -e J
 | 주변 조회가 가게 전체를 읽음 | 쿼리 수는 줄였지만 `findAll()` 후 메모리에서 거리 계산 | 위경도 범위 조건 + 인덱스로 DB에서 먼저 거르기 |
 | 로그아웃 후에도 access 토큰 유효 | 로그아웃은 DB의 refresh 토큰만 지움 | 짧은 access 만료 또는 Redis 블랙리스트 |
 | 같은 가게 첫 방문 기록 동시 생성 | 서로 다른 인증 2건이 동시에 첫 기록을 만들면 유니크 제약으로 한쪽 실패 | 실패 시 재조회 후 증가, 또는 upsert |
-| 운영 설정 미분리 | 공통 설정에 `ddl-auto: update`, `show-sql: true` | `application-prod.yml`(validate, SQL 로그 끔) + Flyway |
 
 <br>
 
