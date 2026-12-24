@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/PostgreSQL-DB-4169E1?style=flat&logo=postgresql&logoColor=white" alt="PostgreSQL DB" />
   <img src="https://img.shields.io/badge/JWT-access%20%7C%20refresh-000000?style=flat&logo=jsonwebtokens&logoColor=white" alt="JWT access | refresh" />
   <a href="https://github.com/Mal-Mi-Jal/Ramen/actions/workflows/ci.yml"><img src="https://github.com/Mal-Mi-Jal/Ramen/actions/workflows/ci.yml/badge.svg" alt="ci" /></a>
-  <img src="https://img.shields.io/badge/tests-37-2EA44F?style=flat" alt="tests 37" />
+  <img src="https://img.shields.io/badge/tests-40-2EA44F?style=flat" alt="tests 40" />
 </p>
 
 <p align="center">
@@ -110,6 +110,7 @@ POST /verifications/enter (위도·경도)
 - 검색어를 확장(`○○`, `○○ 라멘`, `○○ 일본라면`)해 조회하고, 마지막 페이지(`is_end`)면 더 부르지 않습니다.
 - 찾은 가게는 DB에 저장해서, **주변 라멘집 조회는 외부 API 없이** DB만으로 처리합니다.
 - 주변 가게 30곳의 리뷰 수·평균 별점은 `IN (...) GROUP BY` 집계 쿼리 한 번으로 가져옵니다 (가게마다 따로 조회하던 61번 → 2번).
+- 주변 조회는 20km를 담는 위경도 네모 안의 가게만 DB에서 읽고, 정확한 거리는 하버사인으로 한 번 더 거릅니다. 네모의 동서 폭은 흔히 쓰는 `각도 / cos(위도)`로 구하면 실제보다 조금 좁아 경계의 가게가 빠질 수 있어, `asin(sin(각도) / cos(위도))`로 계산합니다.
 
 ### 3. 인증 · 보안
 
@@ -135,13 +136,15 @@ POST /verifications/enter (위도·경도)
 
 ## 테스트
 
-테스트 **37개**: 서비스 단위 테스트 11개(스프링·DB 없이 약 1초) + 문제를 재현하려고 추가한 테스트 26개.
+테스트 **40개**: 서비스 단위 테스트 11개(스프링·DB 없이 약 1초) + 문제를 재현하려고 추가한 테스트 29개.
 
 | 테스트 | 개수 | 무엇을 확인하나 |
 |---|---|---|
 | `VerificationServiceTest` | 8 | 반경 **안(약 40m)·밖(약 60m)**, 체류 시간 **기준 1초 전후** 경계값, 완료 요청 시 위치 재확인 |
 | `AuthServiceTest` | 3 | 로그인 성공, 비밀번호 오류, 없는 계정 |
 | `NearbyQueryCountTest` | 1 | H2 + Hibernate 통계로 주변 가게 조회의 **실행된 SQL 수** (61 → 2)와 집계 값이 그대로인지 |
+| `NearbySearchRangeTest` | 1 | 20km 경계 안팎·네모 모서리의 가게가 맞게 걸러지는지, 먼 가게를 DB에서 **아예 읽지 않는지** (60곳 → 6곳) |
+| `BoundingBoxTest` | 2 | 네모가 모든 방향에서 반경 안을 빠짐없이 담는지 (고위도·날짜 변경선 포함) |
 | `SchedulerDoubleCompleteTest` | 1 | 서버 2대의 스케줄러가 같은 인증을 완료해도 방문 기록은 1번 (실행 순서를 고정해 재현) |
 | `JwtTokenTypeTest` | 4 | 진짜 `JwtProvider` + 필터로: refresh 토큰으로는 API 로그인 불가, 재발급에 access 토큰 불가, `type` 없는 옛 토큰 거부 |
 | `StartVerificationTransactionTest` | 2 | 진짜 Spring 빈(트랜잭션 프록시)으로: 새 인증 저장이 실패하면 예전 인증 완료도 되돌림, 자동 완료 시 방문 기록 남김 |
@@ -151,8 +154,10 @@ POST /verifications/enter (위도·경도)
 > 경계값 테스트를 추가하다가, 기존 테스트(거리 0m만 검사)가 놓친 **설정값 누락 버그**(완료 단계에 하드코딩된 반경이 남아 있었음)를 찾아 고쳤습니다. 아래 개선 이력의 문제들도 모두 **고치기 전 코드에서 실패하는 테스트를 먼저 만든 뒤** 고쳤습니다.
 
 ```bash
-./gradlew test --tests "*ServiceTest" --tests "*QueryCountTest" --tests "*DoubleCompleteTest" --tests "*TokenTypeTest" --tests "*TransactionTest" --tests "*ErrorResponseTest" --tests "*LikeCountTest"
+./gradlew test --tests "*ServiceTest" --tests "*QueryCountTest" --tests "*DoubleCompleteTest" --tests "*TokenTypeTest" --tests "*TransactionTest" --tests "*ErrorResponseTest" --tests "*LikeCountTest" --tests "*RangeTest" --tests "*BoxTest"
 ```
+
+주변 조회 속도는 `NearbySearchBenchmark`로 쟀습니다 (내 PC, 같은 PC의 PostgreSQL 17, 설정마다 101번 잰 중앙값). 평소에는 건너뛰고, 빈 DB에서 `NEARBY_BENCH=true`로만 실행됩니다.
 
 (앱 전체를 켜 보는 `RamenApplicationTests`는 PostgreSQL이 필요해서 위 명령에서 뺐습니다. 나머지는 DB 없이 돌아갑니다.)
 
@@ -212,6 +217,7 @@ docker run -p 8080:8080 -e DB_URL=... -e DB_USERNAME=... -e DB_PASSWORD=... -e J
 | [#6](https://github.com/Mal-Mi-Jal/Ramen/pull/6) | 없는 가게·남의 리뷰·중복 가입이 모두 400. 가입 입력 오류나 서버 오류는 톰캣의 `/error` 재요청이 Security에 막혀 **본문 없는 403**이 되고, 화면에는 "서버에 연결할 수 없습니다"로 표시 | `ErrorCode` + `BusinessException` 하나로 통합, Spring·Security 예외도 같은 모양으로 응답 | 진짜 서버 테스트로 상태 코드 400~500 구분 확인 |
 | [#7](https://github.com/Mal-Mi-Jal/Ramen/pull/7) | 프로필의 받은 추천 수가 늘 0 (추천은 `review_likes`에 저장하는데, 집계는 아무도 갱신하지 않는 `Review.likeCount`를 더함) | 추천 기록을 직접 세는 쿼리로 변경, 값을 한 곳에서만 관리 | 추천 2개를 받고 하나가 취소될 때 **0 → 2, 1** |
 | [#8](https://github.com/Mal-Mi-Jal/Ramen/pull/8) | 운영에서도 `ddl-auto: update`라 테이블이 기록 없이 바뀌고, 지운 칸은 남음. 구조를 옮기다가 `refresh_token`이 255자라 **이메일이 34자 이상이면 로그인이 실패**하는 것도 발견 | Flyway + `validate`, 안 쓰는 칸 삭제(V2), 토큰 칸을 `text`로(V3) | 빈 DB·옛 DB의 최종 구조 동일, 긴 이메일 로그인 500 → 200 |
+| [#9](https://github.com/Mal-Mi-Jal/Ramen/pull/9) | 주변 가게를 찾을 때마다 전국 가게를 모두 읽음 (`findAll()`) | 20km를 담는 위경도 범위만 DB에서 읽기. 인덱스는 재 보니 효과가 0.2ms 정도라 넣지 않음 | 가짜 가게 1만 곳에서 읽는 가게 **10,000 → 1,160**, 약 **13ms → 3ms**, 결과 동일 |
 
 <br>
 
@@ -221,7 +227,7 @@ docker run -p 8080:8080 -e DB_URL=... -e DB_USERNAME=... -e DB_PASSWORD=... -e J
 |---|---|---|
 | 스케줄러 자동 완료가 위치를 확인하지 않음 | 진입 후 바로 떠나도 20분이 지나면 VERIFIED | 주기적 위치 확인 또는 완료 시점 재검증 필수화, 장기적으로 영수증 OCR 인증 |
 | 진입 거리를 클라이언트가 보낸 좌표로 계산 | GPS 좌표를 조작하면 반경 검사를 통과할 수 있음 | 위치 이력 패턴 검사, 영수증 인증 |
-| 주변 조회가 가게 전체를 읽음 | 쿼리 수는 줄였지만 `findAll()` 후 메모리에서 거리 계산 | 위경도 범위 조건 + 인덱스로 DB에서 먼저 거르기 |
+| 가게가 한 지역에 몰리면 범위 조건의 효과가 줄어듦 | 1만 곳 중 절반이 서울이면 5,083곳을 읽음 (약 13ms → 7ms) | 좁은 반경부터 넓혀 가며 30곳을 채우면 멈추기, 또는 DB에서 거리순 30곳만 받기 |
 | 로그아웃 후에도 access 토큰 유효 | 로그아웃은 DB의 refresh 토큰만 지움 | 짧은 access 만료 또는 Redis 블랙리스트 |
 | 같은 가게 첫 방문 기록 동시 생성 | 서로 다른 인증 2건이 동시에 첫 기록을 만들면 유니크 제약으로 한쪽 실패 | 실패 시 재조회 후 증가, 또는 upsert |
 

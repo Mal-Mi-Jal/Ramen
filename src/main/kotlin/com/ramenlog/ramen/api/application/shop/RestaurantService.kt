@@ -38,8 +38,15 @@ class RestaurantService (
         longitude: Double
     ): NearbyRestaurantsResponse {
 
-        // DB에 저장된 모든 라멘집 조회
-        val nearby = restaurantRepository.findAll()
+        // 20km를 담는 네모 안의 가게만 DB에서 읽는다 (전국 가게를 모두 읽지 않게)
+        val box = LocationUtils.boundingBox(latitude, longitude, NEARBY_RADIUS_METERS)
+        val nearby = restaurantRepository
+            .findByLatitudeBetweenAndLongitudeBetween(
+                box.minLatitude,
+                box.maxLatitude,
+                box.minLongitude,
+                box.maxLongitude
+            )
 
             // 거리 계산
             .map { restaurant ->
@@ -55,14 +62,14 @@ class RestaurantService (
                 Pair(restaurant, distance)
             }
 
-            // 20km 이내만
-            .filter { it.second <= 20000 }
+            // 네모의 모서리는 20km보다 멀 수 있어 정확한 거리로 한 번 더 거른다
+            .filter { it.second <= NEARBY_RADIUS_METERS }
 
             // 가까운 순
             .sortedBy { it.second }
 
             // 최대 30개만
-            .take(30)
+            .take(NEARBY_LIMIT)
 
         // 리뷰 수·평균 별점을 가게마다 따로 묻지 않고(30곳 × 2번) 한 번에 모아 온다
         val statsById = if (nearby.isEmpty()) {
@@ -370,5 +377,8 @@ class RestaurantService (
         )
     }
 
-
+    companion object {
+        private const val NEARBY_RADIUS_METERS = 20_000.0
+        private const val NEARBY_LIMIT = 30
+    }
 }
