@@ -1,5 +1,6 @@
 package com.ramenlog.ramen.api.auth.security
 
+import jakarta.servlet.DispatcherType
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpMethod
@@ -17,7 +18,8 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource
 @Configuration
 @EnableWebSecurity
 class SecurityConfig (
-    private val jwtAuthenticationFilter: JwtAuthenticationFilter
+    private val jwtAuthenticationFilter: JwtAuthenticationFilter,
+    private val securityErrorHandler: SecurityErrorHandler
 ){
     @Bean
     fun corsConfigurationSource(): CorsConfigurationSource {
@@ -54,8 +56,15 @@ class SecurityConfig (
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             }
 
+            .exceptionHandling {
+                it.authenticationEntryPoint(securityErrorHandler)
+                    .accessDeniedHandler(securityErrorHandler)
+            }
+
             .authorizeHttpRequests { auth ->
-                auth.requestMatchers("/auth/**").permitAll()
+                // 오류 처리용 내부 요청(/error)까지 막으면 원래 오류 대신 로그인 오류로 바뀐다
+                auth.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                    .requestMatchers("/auth/**").permitAll()
                     // 명세서상 비로그인도 조회 가능한 공개 API
                     .requestMatchers(HttpMethod.GET, "/restaurants/nearby", "/restaurants/*", "/restaurants/*/reviews"
                     , "/reviews/*/comments").permitAll()

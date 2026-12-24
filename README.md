@@ -7,12 +7,12 @@
   <img src="https://img.shields.io/badge/PostgreSQL-DB-4169E1?style=flat&logo=postgresql&logoColor=white" alt="PostgreSQL DB" />
   <img src="https://img.shields.io/badge/JWT-access%20%7C%20refresh-000000?style=flat&logo=jsonwebtokens&logoColor=white" alt="JWT access | refresh" />
   <a href="https://github.com/Mal-Mi-Jal/Ramen/actions/workflows/ci.yml"><img src="https://github.com/Mal-Mi-Jal/Ramen/actions/workflows/ci.yml/badge.svg" alt="ci" /></a>
-  <img src="https://img.shields.io/badge/tests-19-2EA44F?style=flat" alt="tests 19" />
+  <img src="https://img.shields.io/badge/tests-35-2EA44F?style=flat" alt="tests 35" />
 </p>
 
 <p align="center">
   <strong>먹어 본 사람만 리뷰할 수 있다 — GPS 거리와 체류 시간으로 방문을 인증해야 리뷰를 쓰는 라멘 리뷰 서비스 (백엔드)</strong><br/>
-  1인 개발 (2025 – 2026, 백엔드·프론트엔드·DB 설계·배포). 출시 뒤 찾은 N+1(쿼리 61 → 2), 스케줄러 중복 완료, JWT 종류 구분, 트랜잭션 문제를 실패하는 테스트로 먼저 재현하고 PR로 고쳤습니다.
+  1인 개발 (2025 – 2026, 백엔드·프론트엔드·DB 설계·배포). 출시 뒤 찾은 N+1(쿼리 61 → 2), 스케줄러 중복 완료, JWT 종류 구분, 트랜잭션, 에러 응답 문제를 실패하는 테스트로 먼저 재현하고 PR로 고쳤습니다.
 </p>
 
 <h3 align="center"><a href="https://github.com/Mal-Mi-Jal/Ramen-frontend"><ins>프론트엔드 · 서비스 소개</ins></a></h3>
@@ -72,7 +72,7 @@ api/
 ├── review/          # 리뷰·댓글·추천 컨트롤러
 ├── user/ favorite/ visit/
 ├── application/     # 서비스 계층 (도메인별 *Service, VerificationScheduler, VisitCompletion)
-└── common/          # GlobalExceptionHandler, 도메인 예외
+└── common/          # ErrorCode, BusinessException, GlobalExceptionHandler
 domain/              # 엔티티 + JPA Repository (user, restaurant, visit, review, favorite)
 util/LocationUtils   # 하버사인 거리 계산
 ```
@@ -118,13 +118,16 @@ POST /verifications/enter (위도·경도)
 
 ### 4. 전역 예외 처리
 
-- 서비스는 `OutOfRangeException`, `AlreadyLikedException` 같은 도메인 예외(12종)를 던지고, `@RestControllerAdvice`(`GlobalExceptionHandler`)가 HTTP 상태 코드와 에러 코드로 변환합니다.
+- 서비스는 `BusinessException(ErrorCode.…)` 하나만 던지고, 상태 코드·에러 코드·기본 메시지는 `ErrorCode` enum 한곳에 모았습니다. `GlobalExceptionHandler`(`@RestControllerAdvice`)가 모든 에러를 `{ success: false, code, message }` 한 가지 모양으로 바꿉니다.
+- 상태 코드의 뜻: **400** 입력이 잘못됨 · **401** 누구인지 확인 안 됨 · **403** 권한 없음 · **404** 없음 · **409** 이미 있음/이미 함 · **500** 예상 못 한 오류(원인은 로그에만 남기고 응답에는 싣지 않음).
+- 로그인 확인은 컨트롤러보다 앞인 Security 필터에서 끝나 `@RestControllerAdvice`가 잡지 못합니다. 그래서 `SecurityErrorHandler`(`AuthenticationEntryPoint` + `AccessDeniedHandler`)를 따로 두었습니다.
+- 로그인 실패는 비밀번호가 틀렸을 때와 계정이 없을 때의 응답이 완전히 같습니다.
 
 <br>
 
 ## 테스트
 
-테스트 **19개**: 서비스 단위 테스트 11개(스프링·DB 없이 약 1초) + 문제를 재현하려고 추가한 테스트 8개.
+테스트 **35개**: 서비스 단위 테스트 11개(스프링·DB 없이 약 1초) + 문제를 재현하려고 추가한 테스트 24개.
 
 | 테스트 | 개수 | 무엇을 확인하나 |
 |---|---|---|
@@ -134,11 +137,12 @@ POST /verifications/enter (위도·경도)
 | `SchedulerDoubleCompleteTest` | 1 | 서버 2대의 스케줄러가 같은 인증을 완료해도 방문 기록은 1번 (실행 순서를 고정해 재현) |
 | `JwtTokenTypeTest` | 4 | 진짜 `JwtProvider` + 필터로: refresh 토큰으로는 API 로그인 불가, 재발급에 access 토큰 불가, `type` 없는 옛 토큰 거부 |
 | `StartVerificationTransactionTest` | 2 | 진짜 Spring 빈(트랜잭션 프록시)으로: 새 인증 저장이 실패하면 예전 인증 완료도 되돌림, 자동 완료 시 방문 기록 남김 |
+| `ErrorResponseTest` | 16 | 진짜 서버(톰캣)를 띄우고 HTTP로 요청: 에러마다 상태 코드(400·401·403·404·405·409·500), `code`, 메시지, 내부 정보가 응답에 안 나오는지 |
 
-> 경계값 테스트를 추가하다가, 기존 테스트(거리 0m만 검사)가 놓친 **설정값 누락 버그**(완료 단계에 하드코딩된 반경이 남아 있었음)를 찾아 고쳤습니다. 아래 개선 이력의 네 가지도 모두 **고치기 전 코드에서 실패하는 테스트를 먼저 만든 뒤** 고쳤습니다.
+> 경계값 테스트를 추가하다가, 기존 테스트(거리 0m만 검사)가 놓친 **설정값 누락 버그**(완료 단계에 하드코딩된 반경이 남아 있었음)를 찾아 고쳤습니다. 아래 개선 이력의 문제들도 모두 **고치기 전 코드에서 실패하는 테스트를 먼저 만든 뒤** 고쳤습니다.
 
 ```bash
-./gradlew test --tests "*ServiceTest" --tests "*QueryCountTest" --tests "*DoubleCompleteTest" --tests "*TokenTypeTest" --tests "*TransactionTest"
+./gradlew test --tests "*ServiceTest" --tests "*QueryCountTest" --tests "*DoubleCompleteTest" --tests "*TokenTypeTest" --tests "*TransactionTest" --tests "*ErrorResponseTest"
 ```
 
 (앱 전체를 켜 보는 `RamenApplicationTests`는 PostgreSQL이 필요해서 위 명령에서 뺐습니다. 나머지는 DB 없이 돌아갑니다.)
@@ -194,6 +198,7 @@ docker run -p 8080:8080 -e DB_URL=... -e DB_USERNAME=... -e DB_PASSWORD=... -e J
 | [#2](https://github.com/Mal-Mi-Jal/Ramen/pull/2) | 서버 2대의 스케줄러가 같은 PENDING을 각자 완료 → 방문 기록 중복 | 조건부 UPDATE, 바뀐 행이 1일 때만 기록 | visitCount **2 → 1** |
 | [#3](https://github.com/Mal-Mi-Jal/Ramen/pull/3) | access·refresh가 만료 시간만 달라 refresh 토큰으로도 API 통과 | `type` 클레임, 필터는 access만 / 재발급은 refresh만 | refresh로 로그인 → 거부 |
 | [#4](https://github.com/Mal-Mi-Jal/Ramen/pull/4) | `@Transactional` 자기 호출로 예전 인증 정리와 새 인증 저장이 따로 커밋, 자동 완료 로직이 두 벌이라 한쪽은 방문 기록 누락 | 바깥 메서드에 트랜잭션, 완료 로직을 `VisitCompletion` 빈 하나로 통합 | 저장 실패 시 함께 롤백, 기록 누락 해결 |
+| [#6](https://github.com/Mal-Mi-Jal/Ramen/pull/6) | 없는 가게·남의 리뷰·중복 가입이 모두 400. 가입 입력 오류나 서버 오류는 톰캣의 `/error` 재요청이 Security에 막혀 **본문 없는 403**이 되고, 화면에는 "서버에 연결할 수 없습니다"로 표시 | `ErrorCode` + `BusinessException` 하나로 통합, Spring·Security 예외도 같은 모양으로 응답 | 진짜 서버 테스트로 상태 코드 400~500 구분 확인 |
 
 <br>
 
@@ -203,7 +208,6 @@ docker run -p 8080:8080 -e DB_URL=... -e DB_USERNAME=... -e DB_PASSWORD=... -e J
 |---|---|---|
 | 스케줄러 자동 완료가 위치를 확인하지 않음 | 진입 후 바로 떠나도 20분이 지나면 VERIFIED | 주기적 위치 확인 또는 완료 시점 재검증 필수화, 장기적으로 영수증 OCR 인증 |
 | 진입 거리를 클라이언트가 보낸 좌표로 계산 | GPS 좌표를 조작하면 반경 검사를 통과할 수 있음 | 위치 이력 패턴 검사, 영수증 인증 |
-| 여러 예외가 `IllegalArgumentException` | 권한 없음·없는 리소스·중복이 모두 400 | `ErrorCode` enum + 공통 예외로 403/404/409 구분, `Exception` 처리기(500) 추가 |
 | 주변 조회가 가게 전체를 읽음 | 쿼리 수는 줄였지만 `findAll()` 후 메모리에서 거리 계산 | 위경도 범위 조건 + 인덱스로 DB에서 먼저 거르기 |
 | 로그아웃 후에도 access 토큰 유효 | 로그아웃은 DB의 refresh 토큰만 지움 | 짧은 access 만료 또는 Redis 블랙리스트 |
 | 같은 가게 첫 방문 기록 동시 생성 | 서로 다른 인증 2건이 동시에 첫 기록을 만들면 유니크 제약으로 한쪽 실패 | 실패 시 재조회 후 증가, 또는 upsert |

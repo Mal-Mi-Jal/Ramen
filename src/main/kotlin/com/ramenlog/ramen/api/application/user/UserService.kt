@@ -1,5 +1,7 @@
 package com.ramenlog.ramen.api.application.user
 
+import com.ramenlog.ramen.api.common.BusinessException
+import com.ramenlog.ramen.api.common.ErrorCode
 import com.ramenlog.ramen.api.application.verification.VerificationService
 import com.ramenlog.ramen.api.review.dto.PendingReviewData
 import com.ramenlog.ramen.api.review.dto.PendingReviewResponse
@@ -27,7 +29,7 @@ class UserService (
     fun getMyProfile(email: String): MyProfileResponse {
 
         val user = userRepository.findByEmail(email)
-            ?: throw IllegalStateException("존재하지 않는 유저입니다.")
+            ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
 
         val reviewCount =
             reviewRepository.countByUserId(
@@ -55,10 +57,10 @@ class UserService (
     @Transactional
     fun updateProfile(email : String, request: UpdateProfileRequest): MyProfileResponse{
         val user = userRepository.findByEmail(email)
-            ?: throw IllegalArgumentException("존재하지 않는 유저입니다.")
+            ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
 
         if(user.nickname != request.nickname && userRepository.findByNickname(request.nickname) != null){
-            throw IllegalArgumentException("이미 사용중인 닉네임입니다.")
+            throw BusinessException(ErrorCode.DUPLICATE_NICKNAME)
         }
 
         user.updateProfile(request.nickname, request.profile_image_url)
@@ -74,7 +76,7 @@ class UserService (
 
         val user =
             userRepository.findByEmail(email)
-                ?: throw IllegalArgumentException("존재하지 않는 유저입니다.")
+                ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
 
         val now =
             LocalDateTime.now()

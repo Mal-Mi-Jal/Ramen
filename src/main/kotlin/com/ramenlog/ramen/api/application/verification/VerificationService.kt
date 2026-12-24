@@ -1,11 +1,10 @@
 package com.ramenlog.ramen.api.application.verification
 
+import com.ramenlog.ramen.api.common.BusinessException
+import com.ramenlog.ramen.api.common.ErrorCode
 import com.ramenlog.ramen.api.verification.dto.VerificationData
 import com.ramenlog.ramen.api.verification.dto.VerificationEnterRequest
 import com.ramenlog.ramen.api.verification.dto.VerificationEnterResponse
-import com.ramenlog.ramen.api.common.AlreadyPendingException
-import com.ramenlog.ramen.api.common.OutOfRangeException
-import com.ramenlog.ramen.api.common.RestaurantNotFoundException
 import com.ramenlog.ramen.api.verification.dto.CurrentVerificationData
 import com.ramenlog.ramen.api.verification.dto.VerificationCurrentResponse
 import com.ramenlog.ramen.api.verification.dto.VerificationError
@@ -59,7 +58,7 @@ class VerificationService (
                 request.restaurantId
             )
                 .orElseThrow {
-                    RestaurantNotFoundException()
+                    BusinessException(ErrorCode.RESTAURANT_NOT_FOUND)
                 }
 
         val distance =
@@ -72,7 +71,7 @@ class VerificationService (
             )
 
         if (distance > radiusMeters){
-            throw OutOfRangeException()
+            throw BusinessException(ErrorCode.OUT_OF_RANGE, "라멘집 반경 ${radiusMeters.toInt()}m 밖에 있습니다.")
         }
 
         var existing =
@@ -166,23 +165,17 @@ class VerificationService (
             visitVerificationRepository
                 .findById(verificationId)
                 .orElseThrow {
-                    IllegalArgumentException(
-                        "방문 인증 정보가 없습니다."
-                    )
+                    BusinessException(ErrorCode.VERIFICATION_NOT_FOUND)
                 }
         if (verification.user.id != user.id) {
-            throw IllegalArgumentException(
-                "본인 인증만 가능합니다."
-            )
+            throw BusinessException(ErrorCode.NOT_VERIFICATION_OWNER)
         }
 
         if (
             verification.status ==
             VerificationStatus.VERIFIED
         ) {
-            throw IllegalArgumentException(
-                "이미 인증 완료된 방문입니다."
-            )
+            throw BusinessException(ErrorCode.ALREADY_VERIFIED)
         }
 
         val distance =
@@ -195,7 +188,7 @@ class VerificationService (
             )
 
         if (distance > radiusMeters) {
-            throw OutOfRangeException()
+            throw BusinessException(ErrorCode.OUT_OF_RANGE, "라멘집 반경 ${radiusMeters.toInt()}m 밖에 있습니다.")
         }
 
         val currentStaySeconds =
