@@ -7,6 +7,7 @@ import com.ramenlog.ramen.api.review.dto.PendingReviewData
 import com.ramenlog.ramen.api.review.dto.PendingReviewResponse
 import com.ramenlog.ramen.api.user.dto.MyProfileResponse
 import com.ramenlog.ramen.api.user.dto.UpdateProfileRequest
+import com.ramenlog.ramen.domain.review.ReviewLikeRepository
 import com.ramenlog.ramen.domain.review.ReviewRepository
 import com.ramenlog.ramen.domain.user.UserRepository
 import com.ramenlog.ramen.domain.visit.VerificationStatus
@@ -21,6 +22,7 @@ import java.time.LocalDateTime
 class UserService (
     private val userRepository: UserRepository,
     private val reviewRepository: ReviewRepository,
+    private val reviewLikeRepository: ReviewLikeRepository,
     private val visitHistoryRepository: VisitHistoryRepository,
     private val visitVerificationRepository: VisitVerificationRepository,
     private val verificationService: VerificationService
@@ -42,9 +44,9 @@ class UserService (
             ).toInt()
 
         val receivedLikeCount =
-            reviewRepository.getTotalLikeCountByUserId(
+            reviewLikeRepository.countByReviewUserId(
                 user.id!!
-            )
+            ).toInt()
 
         return MyProfileResponse.fromWithStats(
             user,

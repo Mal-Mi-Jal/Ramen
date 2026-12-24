@@ -52,11 +52,4 @@ interface ReviewRepository : JpaRepository<Review, UUID> {
     fun countByUserId(
         userId: UUID
     ): Long
-
-    @Query("""
-        select coalesce(sum(r.likeCount), 0)
-        from Review r
-        where r.user.id = :userId
-    """)
-    fun getTotalLikeCountByUserId(userId: UUID): Int
 }
