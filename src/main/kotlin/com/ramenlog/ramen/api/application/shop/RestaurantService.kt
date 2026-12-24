@@ -1,5 +1,7 @@
 package com.ramenlog.ramen.api.application.shop
 
+import com.ramenlog.ramen.api.common.BusinessException
+import com.ramenlog.ramen.api.common.ErrorCode
 import com.ramenlog.ramen.api.shop.dto.KakaoPlaceDocument
 import com.ramenlog.ramen.api.shop.dto.KakaoPlaceResponse
 import com.ramenlog.ramen.api.shop.dto.NearbyRestaurantsResponse
@@ -124,7 +126,7 @@ class RestaurantService (
         val restaurant =
             restaurantRepository.findById(restaurantId)
                 .orElseThrow {
-                    IllegalArgumentException("식당을 찾을 수 없습니다.")
+                    BusinessException(ErrorCode.RESTAURANT_NOT_FOUND)
                 }
 
         val reviewCount =

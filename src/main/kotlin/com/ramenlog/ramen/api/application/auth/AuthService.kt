@@ -1,5 +1,7 @@
 package com.ramenlog.ramen.api.application.auth
 
+import com.ramenlog.ramen.api.common.BusinessException
+import com.ramenlog.ramen.api.common.ErrorCode
 import com.ramenlog.ramen.api.auth.dto.LoginRequest
 import com.ramenlog.ramen.api.auth.dto.RefreshRequest
 import com.ramenlog.ramen.api.auth.dto.SignupRequest
@@ -21,11 +23,11 @@ class AuthService (
     @Transactional
     fun signup(request: SignupRequest){
         if(userRepository.findByEmail(request.email) != null){
-            throw IllegalArgumentException("이미 사용중인 이메일입니다.")
+            throw BusinessException(ErrorCode.DUPLICATE_EMAIL)
         }
 
         if(userRepository.findByNickname(request.nickname) != null){
-            throw IllegalArgumentException("이미 사용중인 닉네임입니다.")
+            throw BusinessException(ErrorCode.DUPLICATE_NICKNAME)
         }
 
         val newUser = User(
@@ -40,10 +42,10 @@ class AuthService (
     @Transactional
     fun login(request: LoginRequest): TokenData {
         val user = userRepository.findByEmail(request.email)
-            ?: throw IllegalArgumentException("이메일 또는 비밀번호가 일치하지 않습니다.")
+            ?: throw BusinessException(ErrorCode.LOGIN_FAILED)
 
         if (!passwordEncoder.matches(request.password, user.passwordHash)) {
-            throw IllegalArgumentException("이메일 또는 비밀번호가 일치하지 않습니다.")
+            throw BusinessException(ErrorCode.LOGIN_FAILED)
         }
 
         val accessToken = jwtProvider.createAccessToken(user.id!!, user.email)
@@ -65,13 +67,17 @@ class AuthService (
 
     @Transactional
     fun logout(accessToken: String){
-        val email = jwtProvider.getEmailFromAccessToken(accessToken)
+        val email = try {
+            jwtProvider.getEmailFromAccessToken(accessToken)
+        } catch (e: Exception) {
+            throw BusinessException(ErrorCode.INVALID_TOKEN)
+        }
 
         val user = userRepository.findByEmail(email)
-            ?: throw IllegalArgumentException("존재하지 않는 유저입니다.")
+            ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
 
         if (user.refreshToken == null) {
-            throw IllegalArgumentException("유효하지 않거나 이미 로그아웃된 토큰입니다.")
+            throw BusinessException(ErrorCode.INVALID_TOKEN)
         }
 
         user.updateRefreshToken(null)
@@ -87,16 +93,16 @@ class AuthService (
         val email = try {
             jwtProvider.getEmailFromRefreshToken(request.refresh_token)
         } catch (e: Exception) {
-            throw IllegalArgumentException("유효하지 않은 refresh token입니다.")
+            throw BusinessException(ErrorCode.INVALID_TOKEN)
         }
 
         // 2. 유저 조회
         val user = userRepository.findByEmail(email)
-            ?: throw IllegalArgumentException("존재하지 않는 유저입니다.")
+            ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
 
         // 3. DB에 저장된 refresh_token과 일치하는지 검증
         if (user.refreshToken != request.refresh_token) {
-            throw IllegalArgumentException("유효하지 않거나 만료된 refresh token입니다.")
+            throw BusinessException(ErrorCode.INVALID_TOKEN)
         }
 
         // 4. 새 access_token 발급

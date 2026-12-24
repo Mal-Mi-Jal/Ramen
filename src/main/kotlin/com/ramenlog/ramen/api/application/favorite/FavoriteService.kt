@@ -1,6 +1,7 @@
 package com.ramenlog.ramen.api.application.favorite
 
-import com.ramenlog.ramen.api.common.RestaurantNotFoundException
+import com.ramenlog.ramen.api.common.BusinessException
+import com.ramenlog.ramen.api.common.ErrorCode
 import com.ramenlog.ramen.api.favorite.dto.FavoriteListResponse
 import com.ramenlog.ramen.api.favorite.dto.FavoriteRestaurantDto
 import com.ramenlog.ramen.api.favorite.dto.FavoriteToggleData
@@ -30,7 +31,7 @@ class FavoriteService (
             restaurantRepository
                 .findById(restaurantId)
                 .orElseThrow {
-                    RestaurantNotFoundException()
+                    BusinessException(ErrorCode.RESTAURANT_NOT_FOUND)
                 }
 
         val favorite =

@@ -2,6 +2,8 @@ package com.ramenlog.ramen.api.application.auth
 
 import com.ramenlog.ramen.api.auth.dto.LoginRequest
 import com.ramenlog.ramen.api.auth.security.JwtProvider
+import com.ramenlog.ramen.api.common.BusinessException
+import com.ramenlog.ramen.api.common.ErrorCode
 import com.ramenlog.ramen.domain.user.User
 import com.ramenlog.ramen.domain.user.UserRepository
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -76,9 +78,10 @@ class AuthServiceTest {
         given(userRepository.findByEmail(request.email)).willReturn(user)
         given(passwordEncoder.matches(request.password, user.passwordHash)).willReturn(false)
 
-        org.junit.jupiter.api.assertThrows<IllegalArgumentException> {
+        val e = org.junit.jupiter.api.assertThrows<BusinessException> {
             authService.login(request)
         }
+        assertEquals(ErrorCode.LOGIN_FAILED, e.errorCode)
     }
 
     @Test
@@ -87,8 +90,9 @@ class AuthServiceTest {
 
         given(userRepository.findByEmail(request.email)).willReturn(null)
 
-        org.junit.jupiter.api.assertThrows<IllegalArgumentException> {
+        val e = org.junit.jupiter.api.assertThrows<BusinessException> {
             authService.login(request)
         }
+        assertEquals(ErrorCode.LOGIN_FAILED, e.errorCode)
     }
 }

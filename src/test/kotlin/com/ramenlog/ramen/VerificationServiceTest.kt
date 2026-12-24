@@ -1,6 +1,7 @@
 package com.ramenlog.ramen.api.application.verification
 
-import com.ramenlog.ramen.api.common.OutOfRangeException
+import com.ramenlog.ramen.api.common.BusinessException
+import com.ramenlog.ramen.api.common.ErrorCode
 import com.ramenlog.ramen.api.verification.dto.VerificationEnterRequest
 import com.ramenlog.ramen.api.verification.dto.VerificationVerifyRequest
 import com.ramenlog.ramen.domain.restaurant.Restaurant
@@ -78,9 +79,9 @@ class VerificationServiceTest {
     // ---------- 반경(distance) 경계값 ----------
 
     @Test
-    fun `반경을 크게 벗어나면 OutOfRangeException이 발생한다`() {
+    fun `반경을 크게 벗어나면 OUT_OF_RANGE 예외가 발생한다`() {
         given(restaurantRepository.findById(any())).willReturn(Optional.of(restaurant))
-        // OutOfRangeException이 findByUserAndStatus 호출 전에 던져지므로 그 스텁은 불필요
+        // 예외가 findByUserAndStatus 호출 전에 던져지므로 그 스텁은 불필요
 
         // 서울(37.5665, 126.9780) 기준으로 반경을 훌쩍 넘는(수 km) 좌표
         val request = VerificationEnterRequest(
@@ -89,9 +90,10 @@ class VerificationServiceTest {
             longitude = 127.05
         )
 
-        assertThrows(OutOfRangeException::class.java) {
+        val e = assertThrows(BusinessException::class.java) {
             verificationService.startVerification(user, request)
         }
+        assertEquals(ErrorCode.OUT_OF_RANGE, e.errorCode)
     }
 
     @Test
@@ -174,9 +176,10 @@ class VerificationServiceTest {
             longitude = restaurant.longitude
         )
 
-        assertThrows(IllegalArgumentException::class.java) {
+        val e = assertThrows(BusinessException::class.java) {
             verificationService.verifyVerification(UUID.randomUUID(), user, request)
         }
+        assertEquals(ErrorCode.NOT_VERIFICATION_OWNER, e.errorCode)
     }
 
     // ---------- 반경 경계값 (radiusMeters = 50m) ----------
@@ -207,9 +210,10 @@ class VerificationServiceTest {
             longitude = restaurant.longitude
         )
 
-        assertThrows(OutOfRangeException::class.java) {
+        val e = assertThrows(BusinessException::class.java) {
             verificationService.startVerification(user, request)
         }
+        assertEquals(ErrorCode.OUT_OF_RANGE, e.errorCode)
     }
 
     @Test
@@ -227,8 +231,9 @@ class VerificationServiceTest {
             longitude = restaurant.longitude
         )
 
-        assertThrows(OutOfRangeException::class.java) {
+        val e = assertThrows(BusinessException::class.java) {
             verificationService.verifyVerification(UUID.randomUUID(), user, request)
         }
+        assertEquals(ErrorCode.OUT_OF_RANGE, e.errorCode)
     }
 }

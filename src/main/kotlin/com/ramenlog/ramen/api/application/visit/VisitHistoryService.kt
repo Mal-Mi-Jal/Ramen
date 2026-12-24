@@ -1,5 +1,7 @@
 package com.ramenlog.ramen.api.application.visit
 
+import com.ramenlog.ramen.api.common.BusinessException
+import com.ramenlog.ramen.api.common.ErrorCode
 import com.ramenlog.ramen.api.review.dto.PaginationData
 import com.ramenlog.ramen.api.visit.dto.RestaurantVisitHistoryData
 import com.ramenlog.ramen.api.visit.dto.RestaurantVisitHistoryResponse
@@ -91,9 +93,7 @@ class VisitHistoryService (
                     user.id!!,
                     restaurantId
                 )
-                ?: throw IllegalArgumentException(
-                    "방문 기록이 없습니다."
-                )
+                ?: throw BusinessException(ErrorCode.VISIT_HISTORY_NOT_FOUND)
 
         return RestaurantVisitHistoryResponse(
 

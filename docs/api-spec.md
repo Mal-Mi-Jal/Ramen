@@ -5,7 +5,7 @@
 > 설계와 실제 구현이 다른 주요 부분:
 > - **Base URL**: 아래 `https://api.ramenlog.com/v1`은 설계용 예시입니다. 실제 경로에는 `/v1`이 없습니다 (예: `GET /restaurants/nearby`).
 > - **주변 라멘집 검색**: 실제로는 `latitude`, `longitude`만 받고, 저장된 가게 중 20km 이내 가까운 순 30곳을 돌려줍니다 (`radius`, `keyword` 파라미터 없음). 키워드 검색은 `GET /restaurants/search`로 분리했습니다.
-> - **에러 응답**: 실제 응답은 `{ "success": false, "message": ..., "code": ... }` 형태이고 `code`는 일부 예외에만 있습니다. 권한 없음·없는 리소스·중복 중 일부가 `IllegalArgumentException`으로 처리돼 400으로 응답합니다 (README "알려진 한계" 참고).
+> - **에러 응답**: 실제 응답은 `{ "success": false, "message": ..., "code": ... }` 형태이고 모든 에러에 `code`가 있습니다 (아래 설계의 `error` 객체로 감싸지 않음). 코드와 상태는 `api/common/ErrorCode.kt`가 기준입니다.
 > - **추가된 API**: 즐겨찾기(`POST /restaurants/{id}/favorite`, `GET /users/me/favorites`), 키워드 검색, 진행 중인 인증 조회(`GET /verifications/current`), 리뷰 작성 대기 목록(`GET /users/me/pending-review`) 등은 구현하면서 추가했습니다.
 > - **사진 업로드**: 프론트엔드가 Supabase Storage에 직접 올리고, 서버는 리뷰 작성 시 이미지 URL 목록만 저장합니다 (별도 업로드 API 없음).
 

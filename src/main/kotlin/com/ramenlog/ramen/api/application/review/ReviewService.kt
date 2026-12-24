@@ -1,15 +1,7 @@
 package com.ramenlog.ramen.api.application.review
 
-import com.ramenlog.ramen.api.common.AlreadyLikedException
-import com.ramenlog.ramen.api.common.AlreadyReviewedException
-import com.ramenlog.ramen.api.common.CannotLikeOwnReviewException
-import com.ramenlog.ramen.api.common.EmptyCommentException
-import com.ramenlog.ramen.api.common.InvalidRatingException
-import com.ramenlog.ramen.api.common.RestaurantNotFoundException
-import com.ramenlog.ramen.api.common.ReviewCommentNotFoundException
-import com.ramenlog.ramen.api.common.ReviewLikeNotFoundException
-import com.ramenlog.ramen.api.common.ReviewNotFoundException
-import com.ramenlog.ramen.api.common.VerificationRequiredException
+import com.ramenlog.ramen.api.common.BusinessException
+import com.ramenlog.ramen.api.common.ErrorCode
 import com.ramenlog.ramen.api.review.dto.CommentData
 import com.ramenlog.ramen.api.review.dto.CommentItem
 import com.ramenlog.ramen.api.review.dto.CommentUser
@@ -82,7 +74,7 @@ class ReviewService (
                 request.restaurantId
             )
                 .orElseThrow {
-                    RestaurantNotFoundException()
+                    BusinessException(ErrorCode.RESTAURANT_NOT_FOUND)
                 }
 
         val verification =
@@ -90,50 +82,46 @@ class ReviewService (
                 request.verificationId
             )
                 .orElseThrow {
-                    VerificationRequiredException()
+                    BusinessException(ErrorCode.VERIFICATION_REQUIRED)
                 }
 
         if (verification.user.id != user.id) {
-            throw VerificationRequiredException()
+            throw BusinessException(ErrorCode.VERIFICATION_REQUIRED)
         }
 
         if (
             verification.restaurant.id !=
             request.restaurantId
         ) {
-            throw IllegalArgumentException(
-                "식당 정보가 일치하지 않습니다."
-            )
+            throw BusinessException(ErrorCode.RESTAURANT_MISMATCH)
         }
 
         if (
             verification.status !=
             VerificationStatus.VERIFIED
         ) {
-            throw VerificationRequiredException()
+            throw BusinessException(ErrorCode.VERIFICATION_REQUIRED)
         }
 
         // 이미 이 인증으로 리뷰를 작성한 경우
         if (verification.reviewedAt != null) {
-            throw AlreadyReviewedException()
+            throw BusinessException(ErrorCode.ALREADY_REVIEWED)
         }
 
         val verifiedAt =
             verification.verifiedAt
-                ?: throw VerificationRequiredException()
+                ?: throw BusinessException(ErrorCode.VERIFICATION_REQUIRED)
 
         if (
             verifiedAt.isBefore(
                 LocalDateTime.now().minusDays(3)
             )
         ) {
-            throw IllegalArgumentException(
-                "리뷰 작성 가능 기간이 지났습니다."
-            )
+            throw BusinessException(ErrorCode.REVIEW_PERIOD_EXPIRED)
         }
 
         if (request.rating !in 1..5) {
-            throw InvalidRatingException()
+            throw BusinessException(ErrorCode.INVALID_RATING)
         }
 
         val review =
@@ -354,7 +342,7 @@ class ReviewService (
         val review =
             reviewRepository.findById(reviewId)
                 .orElseThrow {
-                    ReviewNotFoundException()
+                    BusinessException(ErrorCode.REVIEW_NOT_FOUND)
                 }
 
         val photos =
@@ -450,19 +438,15 @@ class ReviewService (
         val review =
             reviewRepository.findById(reviewId)
                 .orElseThrow {
-                    ReviewNotFoundException()
+                    BusinessException(ErrorCode.REVIEW_NOT_FOUND)
                 }
 
         if (review.user.id != user.id) {
-            throw IllegalArgumentException(
-                "본인 리뷰만 수정할 수 있습니다."
-            )
+            throw BusinessException(ErrorCode.NOT_REVIEW_OWNER)
         }
 
         if (request.rating !in 1..5) {
-            throw IllegalArgumentException(
-                "별점은 1~5 사이여야 합니다."
-            )
+            throw BusinessException(ErrorCode.INVALID_RATING)
         }
 
         review.update(
@@ -502,13 +486,11 @@ class ReviewService (
         val review =
             reviewRepository.findById(reviewId)
                 .orElseThrow {
-                    ReviewNotFoundException()
+                    BusinessException(ErrorCode.REVIEW_NOT_FOUND)
                 }
 
         if (review.user.id != user.id) {
-            throw IllegalArgumentException(
-                "본인 리뷰만 삭제할 수 있습니다."
-            )
+            throw BusinessException(ErrorCode.NOT_REVIEW_OWNER)
         }
 
         reviewCommentRepository
@@ -535,18 +517,18 @@ class ReviewService (
     ): ReviewLikeResponse {
         val review = reviewRepository.findById(reviewId)
             .orElseThrow{
-                ReviewNotFoundException()
+                BusinessException(ErrorCode.REVIEW_NOT_FOUND)
             }
 
         if (review.user.id == user.id){
-            throw CannotLikeOwnReviewException()
+            throw BusinessException(ErrorCode.CANNOT_LIKE_OWN)
         }
 
         if (reviewLikeRepository.existsByReviewIdAndUserId(
                 review.id!!, user.id!!)
             )
         {
-            throw AlreadyLikedException()
+            throw BusinessException(ErrorCode.ALREADY_LIKED)
         }
 
         reviewLikeRepository.save(
@@ -581,7 +563,7 @@ class ReviewService (
         val review =
             reviewRepository.findById(reviewId)
                 .orElseThrow {
-                    ReviewNotFoundException()
+                    BusinessException(ErrorCode.REVIEW_NOT_FOUND)
                 }
 
         val reviewLike =
@@ -590,7 +572,7 @@ class ReviewService (
                     reviewId,
                     user.id!!
                 )
-                ?: throw ReviewLikeNotFoundException()
+                ?: throw BusinessException(ErrorCode.LIKE_NOT_FOUND)
 
         reviewLikeRepository.delete(
             reviewLike
@@ -618,13 +600,13 @@ class ReviewService (
         request: CreateCommentRequest
     ): CreateCommentResponse {
         if (request.content.isBlank()) {
-            throw EmptyCommentException()
+            throw BusinessException(ErrorCode.EMPTY_COMMENT)
         }
 
         val review =
             reviewRepository.findById(reviewId)
                 .orElseThrow {
-                    ReviewNotFoundException()
+                    BusinessException(ErrorCode.REVIEW_NOT_FOUND)
                 }
 
         val comment =
@@ -669,7 +651,7 @@ class ReviewService (
 
         reviewRepository.findById(reviewId)
             .orElseThrow {
-                ReviewNotFoundException()
+                BusinessException(ErrorCode.REVIEW_NOT_FOUND)
             }
 
         val pageable =
@@ -745,25 +727,19 @@ class ReviewService (
         val comment =
             reviewCommentRepository.findById(commentId)
                 .orElseThrow {
-                    ReviewCommentNotFoundException()
+                    BusinessException(ErrorCode.COMMENT_NOT_FOUND)
                 }
 
         if (comment.review.id != reviewId) {
-            throw IllegalArgumentException(
-                "해당 리뷰의 댓글이 아닙니다."
-            )
+            throw BusinessException(ErrorCode.COMMENT_NOT_FOUND)
         }
 
         if (comment.user.id != user.id) {
-            throw IllegalArgumentException(
-                "본인 댓글만 수정할 수 있습니다."
-            )
+            throw BusinessException(ErrorCode.NOT_COMMENT_OWNER)
         }
 
         if (request.content.isBlank()) {
-            throw IllegalArgumentException(
-                "댓글 내용을 입력해주세요."
-            )
+            throw BusinessException(ErrorCode.EMPTY_COMMENT)
         }
 
         comment.updateContent(
@@ -786,19 +762,15 @@ class ReviewService (
         val comment =
             reviewCommentRepository.findById(commentId)
                 .orElseThrow {
-                    ReviewCommentNotFoundException()
+                    BusinessException(ErrorCode.COMMENT_NOT_FOUND)
                 }
 
         if (comment.review.id != reviewId) {
-            throw IllegalArgumentException(
-                "해당 리뷰의 댓글이 아닙니다."
-            )
+            throw BusinessException(ErrorCode.COMMENT_NOT_FOUND)
         }
 
         if (comment.user.id != user.id) {
-            throw IllegalArgumentException(
-                "본인 댓글만 삭제할 수 있습니다."
-            )
+            throw BusinessException(ErrorCode.NOT_COMMENT_OWNER)
         }
 
         reviewCommentRepository.delete(comment)
