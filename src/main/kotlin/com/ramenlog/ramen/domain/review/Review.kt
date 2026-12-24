@@ -44,6 +44,7 @@ open class Review (
     @Column(name = "revisit_intention", nullable = false)
     var revisitIntention: Boolean,
 
+    // 쓰지 않는 값: 추천 수는 review_likes를 세서 구한다. DB에 NOT NULL 칸이 남아 있어 마이그레이션 때 함께 지운다
     @Column(name = "like_count", nullable = false)
     var likeCount: Int = 0,
 

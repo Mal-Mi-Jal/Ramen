@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/PostgreSQL-DB-4169E1?style=flat&logo=postgresql&logoColor=white" alt="PostgreSQL DB" />
   <img src="https://img.shields.io/badge/JWT-access%20%7C%20refresh-000000?style=flat&logo=jsonwebtokens&logoColor=white" alt="JWT access | refresh" />
   <a href="https://github.com/Mal-Mi-Jal/Ramen/actions/workflows/ci.yml"><img src="https://github.com/Mal-Mi-Jal/Ramen/actions/workflows/ci.yml/badge.svg" alt="ci" /></a>
-  <img src="https://img.shields.io/badge/tests-35-2EA44F?style=flat" alt="tests 35" />
+  <img src="https://img.shields.io/badge/tests-36-2EA44F?style=flat" alt="tests 36" />
 </p>
 
 <p align="center">
@@ -127,7 +127,7 @@ POST /verifications/enter (위도·경도)
 
 ## 테스트
 
-테스트 **35개**: 서비스 단위 테스트 11개(스프링·DB 없이 약 1초) + 문제를 재현하려고 추가한 테스트 24개.
+테스트 **36개**: 서비스 단위 테스트 11개(스프링·DB 없이 약 1초) + 문제를 재현하려고 추가한 테스트 25개.
 
 | 테스트 | 개수 | 무엇을 확인하나 |
 |---|---|---|
@@ -138,11 +138,12 @@ POST /verifications/enter (위도·경도)
 | `JwtTokenTypeTest` | 4 | 진짜 `JwtProvider` + 필터로: refresh 토큰으로는 API 로그인 불가, 재발급에 access 토큰 불가, `type` 없는 옛 토큰 거부 |
 | `StartVerificationTransactionTest` | 2 | 진짜 Spring 빈(트랜잭션 프록시)으로: 새 인증 저장이 실패하면 예전 인증 완료도 되돌림, 자동 완료 시 방문 기록 남김 |
 | `ErrorResponseTest` | 16 | 진짜 서버(톰캣)를 띄우고 HTTP로 요청: 에러마다 상태 코드(400·401·403·404·405·409·500), `code`, 메시지, 내부 정보가 응답에 안 나오는지 |
+| `ReceivedLikeCountTest` | 1 | 추천을 받거나 취소하면 프로필의 받은 추천 수도 같이 바뀌는지 |
 
 > 경계값 테스트를 추가하다가, 기존 테스트(거리 0m만 검사)가 놓친 **설정값 누락 버그**(완료 단계에 하드코딩된 반경이 남아 있었음)를 찾아 고쳤습니다. 아래 개선 이력의 문제들도 모두 **고치기 전 코드에서 실패하는 테스트를 먼저 만든 뒤** 고쳤습니다.
 
 ```bash
-./gradlew test --tests "*ServiceTest" --tests "*QueryCountTest" --tests "*DoubleCompleteTest" --tests "*TokenTypeTest" --tests "*TransactionTest" --tests "*ErrorResponseTest"
+./gradlew test --tests "*ServiceTest" --tests "*QueryCountTest" --tests "*DoubleCompleteTest" --tests "*TokenTypeTest" --tests "*TransactionTest" --tests "*ErrorResponseTest" --tests "*LikeCountTest"
 ```
 
 (앱 전체를 켜 보는 `RamenApplicationTests`는 PostgreSQL이 필요해서 위 명령에서 뺐습니다. 나머지는 DB 없이 돌아갑니다.)
@@ -199,6 +200,7 @@ docker run -p 8080:8080 -e DB_URL=... -e DB_USERNAME=... -e DB_PASSWORD=... -e J
 | [#3](https://github.com/Mal-Mi-Jal/Ramen/pull/3) | access·refresh가 만료 시간만 달라 refresh 토큰으로도 API 통과 | `type` 클레임, 필터는 access만 / 재발급은 refresh만 | refresh로 로그인 → 거부 |
 | [#4](https://github.com/Mal-Mi-Jal/Ramen/pull/4) | `@Transactional` 자기 호출로 예전 인증 정리와 새 인증 저장이 따로 커밋, 자동 완료 로직이 두 벌이라 한쪽은 방문 기록 누락 | 바깥 메서드에 트랜잭션, 완료 로직을 `VisitCompletion` 빈 하나로 통합 | 저장 실패 시 함께 롤백, 기록 누락 해결 |
 | [#6](https://github.com/Mal-Mi-Jal/Ramen/pull/6) | 없는 가게·남의 리뷰·중복 가입이 모두 400. 가입 입력 오류나 서버 오류는 톰캣의 `/error` 재요청이 Security에 막혀 **본문 없는 403**이 되고, 화면에는 "서버에 연결할 수 없습니다"로 표시 | `ErrorCode` + `BusinessException` 하나로 통합, Spring·Security 예외도 같은 모양으로 응답 | 진짜 서버 테스트로 상태 코드 400~500 구분 확인 |
+| [#7](https://github.com/Mal-Mi-Jal/Ramen/pull/7) | 프로필의 받은 추천 수가 늘 0 (추천은 `review_likes`에 저장하는데, 집계는 아무도 갱신하지 않는 `Review.likeCount`를 더함) | 추천 기록을 직접 세는 쿼리로 변경, 값을 한 곳에서만 관리 | 추천 2개를 받고 하나가 취소될 때 **0 → 2, 1** |
 
 <br>
 

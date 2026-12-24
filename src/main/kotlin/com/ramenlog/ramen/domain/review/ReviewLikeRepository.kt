@@ -13,6 +13,9 @@ interface ReviewLikeRepository : JpaRepository<ReviewLike, UUID> {
 
     fun countByReviewId(reviewId: UUID): Long
 
+    /** 이 사용자가 쓴 모든 리뷰가 받은 추천 수 */
+    fun countByReviewUserId(userId: UUID): Long
+
     @Transactional
     @Modifying
     fun deleteByReviewId(reviewId: UUID)
