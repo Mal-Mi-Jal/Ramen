@@ -107,7 +107,7 @@ class NearbyQueryCountTest {
 
     companion object {
         // 고치기 전: findAll 1 + 30곳 × (리뷰 수 1 + 평균 1) = 61
-        // 고친 뒤: findAll 1 + 리뷰 집계(IN + GROUP BY) 1 = 2
+        // 고친 뒤: 가게 조회 1 + 리뷰 집계(IN + GROUP BY) 1 = 2
         const val EXPECTED_QUERIES = 2L
         const val NO_REVIEW_SHOP = 3
     }
